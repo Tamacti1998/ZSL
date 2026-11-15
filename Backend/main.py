@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from pathlib import Path
 import json
 from DB import get_db
-from models import Movies
+from models import Movies, User
 
 
 file_path = Path("profile.json")
@@ -181,9 +181,19 @@ class watchlist(BaseModel):
     views : float
     release_year : str
 
-@app.post("/post_movies")
-def movie_added(m : watchlist, db = Depends(get_db)):
+@app.post("/post_movies/{user_id}")
+def movie_added(m : watchlist, user_id : int, db = Depends(get_db)):
+
+    # user info 
+    user = db.query(User).filter(
+        User.id == user_id
+    ).first()
+
+    if not user:
+        return {"text" : "User not found"}
+
     c_data_j = m.model_dump()
+    c_data_j["user_id"] = user_id  # Add the user_id to the movie data
     sql_data = Movies(**c_data_j)
 
     db.add(sql_data)
@@ -199,7 +209,10 @@ def movie_added(m : watchlist, db = Depends(get_db)):
 # This to retrieve single data from the database using id
 @app.get("/retrieve_movies/{id}")
 def movie_retrieve(id : int, db = Depends(get_db)):
-    movie_data = db.query(Movies).filter(Movies.id == id).first()
+
+    movie_data = db.query(Movies).filter(
+        Movies.id == id
+    ).first()
 
     if movie_data:
         return {
@@ -211,10 +224,32 @@ def movie_retrieve(id : int, db = Depends(get_db)):
             "text" : "Movie info not found"
         }
 
+@app.get("/retrieve_movies_by_user/{user_id}")
+def retrieve_movies_by_user(user_id: int, db = Depends(get_db)):
+
+    user = db.query(User).filter(
+        User.id == user_id
+    ).first()
+
+    if not user:
+        return {"text": "User not found"}
+
+    movies = db.query(Movies).filter(
+        Movies.user_id == user_id
+    ).all()
+
+    return {
+        "text": "Movies retrieved successfully",
+        "data": movies
+    }
+
+
 # This retrieve all the data from the database
 @app.get("/get_movies")
 def get_movies(db = Depends(get_db)):
+
     movies = db.query(Movies).all()
+
     return {
         "text" : "Movies retrieved successfully",
         "data" : movies
@@ -223,7 +258,10 @@ def get_movies(db = Depends(get_db)):
 # This update the entire/section data of a movie in the database using id
 @app.put("/update_movies/{id}")
 def movie_update(id : int, m : watchlist, db = Depends(get_db)):
-    movie_data = db.query(Movies).filter(Movies.id == id).first()
+
+    movie_data = db.query(Movies).filter(
+        Movies.id == id
+    ).first()
 
     if movie_data:
         update_data = m.model_dump()
@@ -253,7 +291,10 @@ class movie_checklist(BaseModel):
 # This update specific field of a movie in the database using id
 @app.patch("/patch_movies/{id}")
 def movie_repair(id : int, m : movie_checklist, db = Depends(get_db)):
-    movie_data = db.query(Movies).filter(Movies.id == id).first()
+
+    movie_data = db.query(Movies).filter(
+        Movies.id == id
+    ).first()
 
     if movie_data:
         update_data = m.model_dump(exclude_unset=True)
@@ -271,3 +312,79 @@ def movie_repair(id : int, m : movie_checklist, db = Depends(get_db)):
         return {
             "text" : "Movie info not found"
         }
+
+
+# Assigning user id to the movie data
+@app.patch("/assign_user_to_movie/{id}/user/{user_id}")
+def user_to_movie(id : int, user_id : int, db = Depends(get_db)):
+
+    movie_data = db.query(Movies).filter(
+        Movies.id == id
+    ).first()
+
+    user_data = db.query(User).filter(
+        User.id == user_id
+    ).first()
+
+    if user_data is None:
+        return {
+            "text" : "User not found"
+        } 
+
+    if movie_data is None:
+        return {
+            "text" : "Movie info not found"
+        }
+
+    movie_data.user_id = user_id 
+    
+    db.commit()
+    db.refresh(movie_data)
+
+    return {
+            "text": "User assigned to movie successfully",
+            "data": movie_data
+        }
+
+# this delete specific movie data from the database using id
+@app.delete("/delete_movie/{id}")
+def movie_deleted(id : int, db = Depends(get_db)):
+
+    movie_data = db.query(Movies).filter(
+        Movies.id == id
+    ).first()
+
+    if movie_data is not None:
+        db.delete(movie_data)
+        db.commit()
+
+        return {
+            "text" : "Movie info deleted successfully",
+            "data" : movie_data
+        }
+    else:
+        return {
+            "text" : "Movie info not found"
+        }
+
+# USER API TO MAKE RELATIONSHIP WITH MOVIES TABLE
+class user_info(BaseModel):
+    name : str
+    email : str
+
+@app.post("/post_user")
+def user_added(u : user_info, db = Depends(get_db)):
+
+    c_data_j = u.model_dump()
+    sql_data = User(**c_data_j)
+
+    db.add(sql_data)
+    db.commit()
+    db.refresh(sql_data)
+    
+    # Here you can add logic to save the user_data to the database or perform any other operations
+    return {
+        "text" : "User info saved successfully",
+        "data" : sql_data
+    }
+

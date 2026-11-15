@@ -1,4 +1,4 @@
-from sqlalchemy import String
+from sqlalchemy import String, ForeignKey
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -15,12 +15,12 @@ class Movies(Base):
     rating: Mapped[float]
     views: Mapped[float] 
     release_year: Mapped[str]
+    user_id : Mapped[int] = mapped_column(ForeignKey("users.id"))
 
-# class User(Base):
-#     __tablename__ = "Users"
+class User(Base):
+    __tablename__ = "users"
 
-#     id: Mapped[int] = mapped_column(primary_key=True)
-#     username: Mapped[str] = mapped_column(String(100))
-#     email: Mapped[str] = mapped_column(String(100))
-#     age: Mapped[int]
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    email: Mapped[str] = mapped_column(String(100))
 
