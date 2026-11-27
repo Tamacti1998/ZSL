@@ -174,6 +174,9 @@ def mobile(id : int):
         "text" : "Phone info not found"
     }
 
+# < ------------------------------------------------------------------------------------------------- >
+# Working with Database using SQLAlchemy and FastAPI
+
 class watchlist(BaseModel):
     title : str
     genre : str
@@ -181,19 +184,19 @@ class watchlist(BaseModel):
     views : float
     release_year : str
 
-@app.post("/post_movies/{user_id}")
-def movie_added(m : watchlist, user_id : int, db = Depends(get_db)):
+@app.post("/users/{id}/post_movies")
+def movie_added(m : watchlist, id : int, db = Depends(get_db)):
 
     # user info 
     user = db.query(User).filter(
-        User.id == user_id
+        User.id == id
     ).first()
 
-    if not user:
+    if user is None:
         return {"text" : "User not found"}
 
     c_data_j = m.model_dump()
-    c_data_j["user_id"] = user_id  # Add the user_id to the movie data
+    c_data_j["user_id"] = id  # Add the user_id to the movie data
     sql_data = Movies(**c_data_j)
 
     db.add(sql_data)
@@ -224,18 +227,19 @@ def movie_retrieve(id : int, db = Depends(get_db)):
             "text" : "Movie info not found"
         }
 
-@app.get("/retrieve_movies_by_user/{user_id}")
-def retrieve_movies_by_user(user_id: int, db = Depends(get_db)):
+@app.get("/retrieve_movies_by_user/{id}")
+def retrieve_movies_by_user(id: int, db = Depends(get_db)):
 
     user = db.query(User).filter(
-        User.id == user_id
+        User.id == id
     ).first()
 
     if not user:
         return {"text": "User not found"}
 
+
     movies = db.query(Movies).filter(
-        Movies.user_id == user_id
+        Movies.user_id == id
     ).all()
 
     return {
@@ -287,6 +291,7 @@ class movie_checklist(BaseModel):
     rating : float | None = None
     views : float | None = None
     release_year : str | None = None
+    user_id : int | None = None
 
 # This update specific field of a movie in the database using id
 @app.patch("/patch_movies/{id}")
@@ -314,6 +319,30 @@ def movie_repair(id : int, m : movie_checklist, db = Depends(get_db)):
         }
 
 
+# this delete specific movie data from the database using id
+@app.delete("/delete_movie/{id}")
+def movie_deleted(id : int, db = Depends(get_db)):
+
+    movie_data = db.query(Movies).filter(
+        Movies.id == id
+    ).first()
+
+    if movie_data is not None:
+        db.delete(movie_data)
+        db.commit()
+
+        return {
+            "text" : "Movie info deleted successfully",
+            "data" : movie_data
+        }
+    else:
+        return {
+            "text" : "Movie info not found"
+        }
+
+
+# < ------------------------------------------------------------------------------------------------- >
+
 # Assigning user id to the movie data
 @app.patch("/assign_user_to_movie/{id}/user/{user_id}")
 def user_to_movie(id : int, user_id : int, db = Depends(get_db)):
@@ -336,7 +365,7 @@ def user_to_movie(id : int, user_id : int, db = Depends(get_db)):
             "text" : "Movie info not found"
         }
 
-    movie_data.user_id = user_id 
+    movie_data.user_id = user_id
     
     db.commit()
     db.refresh(movie_data)
@@ -344,28 +373,9 @@ def user_to_movie(id : int, user_id : int, db = Depends(get_db)):
     return {
             "text": "User assigned to movie successfully",
             "data": movie_data
-        }
+    }
 
-# this delete specific movie data from the database using id
-@app.delete("/delete_movie/{id}")
-def movie_deleted(id : int, db = Depends(get_db)):
 
-    movie_data = db.query(Movies).filter(
-        Movies.id == id
-    ).first()
-
-    if movie_data is not None:
-        db.delete(movie_data)
-        db.commit()
-
-        return {
-            "text" : "Movie info deleted successfully",
-            "data" : movie_data
-        }
-    else:
-        return {
-            "text" : "Movie info not found"
-        }
 
 # USER API TO MAKE RELATIONSHIP WITH MOVIES TABLE
 class user_info(BaseModel):
